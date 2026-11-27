@@ -35,7 +35,7 @@ CodeAlpha_BasicNetworkSniffer/
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/CodeAlpha_BasicNetworkSniffer.git
+git clone https://github.com/priyashi2001/CodeAlpha_BasicNetworkSniffer.git
 ```
 
 2. Navigate into the project directory:
