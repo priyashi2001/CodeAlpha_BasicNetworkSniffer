@@ -1,28 +1,15 @@
 
-from scapy.all import sniff, IP, TCP, UDP, ICMP, DNS, DNSQR
+from scapy.all import sniff, IP, TCP, UDP, ICMP, DNS, DNSQR, ARP
 import csv
 from collections import Counter
 from datetime import datetime
 
 packet_count = 0
 protocol_count = Counter()
+writer = None
 
-# Create CSV file
-csv_file = open("packets.csv", "w", newline="") 
-writer = csv.writer(csv_file)
-
-writer.writerow([
-    "Timestamp",
-    "Source IP",
-    "Destination IP",
-    "Protocol",
-    "Source Port",
-    "Destination Port",
-    "DNS Query"
-])
 
 def packet_callback(packet):
-
     global packet_count
 
     packet_count += 1
@@ -34,87 +21,121 @@ def packet_callback(packet):
     dst_port = "N/A"
     dns_query = "N/A"
 
+    # Extract IP addresses
     if IP in packet:
-
         ip_layer = packet[IP]
-
         src_ip = ip_layer.src
         dst_ip = ip_layer.dst
 
-        if TCP in packet:
-            tcp_layer = packet[TCP]
+    # Identify ARP packets
+    if ARP in packet:
+        protocol = "ARP"
 
-            protocol = "TCP"
-            src_port = tcp_layer.sport
-            dst_port = tcp_layer.dport
+    elif DNS in packet:
+        protocol = "DNS"
+
+        if TCP in packet:
+            src_port = packet[TCP].sport
+            dst_port = packet[TCP].dport
 
         elif UDP in packet:
-            udp_layer = packet[UDP]
+            src_port = packet[UDP].sport
+            dst_port = packet[UDP].dport
 
-            src_port = udp_layer.sport
-            dst_port = udp_layer.dport
+        if DNSQR in packet:
+            query = packet[DNSQR].qname
+            dns_query = query.decode("utf-8", errors="replace")
 
-            if DNS in packet:
-                protocol = "DNS"
+    # Identify other TCP packets
+    elif TCP in packet:
+        protocol = "TCP"
+        src_port = packet[TCP].sport
+        dst_port = packet[TCP].dport
 
-                if DNSQR in packet:
-                    dns_query = packet[DNSQR].qname.decode(
-                        "utf-8", errors="replace"
-                    )
+    # Identify other UDP packets
+    elif UDP in packet:
+        protocol = "UDP"
+        src_port = packet[UDP].sport
+        dst_port = packet[UDP].dport
 
-            else:
-                protocol = "UDP"
+    # Identify ICMP packets
+    elif ICMP in packet:
+        protocol = "ICMP"
 
-        elif ICMP in packet:
-            protocol = "ICMP"
+    protocol_count[protocol] += 1
 
-        protocol_count[protocol] += 1
+    print("\n========== PACKET DETAILS ==========")
+    print("Source IP       :", src_ip)
+    print("Destination IP  :", dst_ip)
+    print("Protocol        :", protocol)
+    print("Source Port     :", src_port)
+    print("Destination Port:", dst_port)
 
-        print("\n========== PACKET DETAILS ==========")
-        print("Source IP       :", src_ip)
-        print("Destination IP  :", dst_ip)
-        print("Protocol        :", protocol)
-        print("Source Port     :", src_port)
-        print("Destination Port:", dst_port)
+    if protocol == "DNS":
+        print("DNS Query       :", dns_query)
 
-        if protocol == "DNS":
-            print("DNS Query       :", dns_query)
+    print("====================================")
 
-        print("====================================")
+    # Save packet details to CSV
+    writer.writerow([
+        datetime.now().isoformat(timespec="seconds"),
+        src_ip,
+        dst_ip,
+        protocol,
+        src_port,
+        dst_port,
+        dns_query
+    ])
 
-        writer.writerow([
-            datetime.now(),
-            src_ip,
-            dst_ip,
-            protocol,
-            src_port,
-            dst_port,
-            dns_query
-        ])
 
-        csv_file.flush()
+def main():
 
-try:
-    print("Starting Advanced Network Sniffer...")
-    print("Capturing 50 packets. Press Ctrl+C to stop early.")
+    global writer
 
-    sniff(
-        prn=packet_callback,
-        count=50,
-        store=False
-    )
+    try:
+        with open("packets.csv", "w", newline="", encoding="utf-8") as csv_file:
 
-except KeyboardInterrupt:
-    print("\nCapture stopped by user.")
+            writer = csv.writer(csv_file)
 
-finally:
-    csv_file.close()
+            writer.writerow([
+                "Timestamp",
+                "Source IP",
+                "Destination IP",
+                "Protocol",
+                "Source Port",
+                "Destination Port",
+                "DNS Query"
+            ])
 
-    print("\n========== PACKET STATISTICS ==========")
-    print("Total packets captured:", packet_count)
+            print("Starting Advanced Network Sniffer...")
+            print("Capturing 50 packets.")
+            print("Press CTRL + C to stop early.")
 
-    for protocol, count in protocol_count.items():
-        print(protocol, ":", count)
-#total count may not match as some packets may not have IP layer, so they are not counted in protocol_count
-    print("======================================")
-    print("Packet information saved to packets.csv")
+            sniff(
+                prn=packet_callback,
+                count=50,
+                store=False
+            )
+
+    except KeyboardInterrupt:
+        print("\nCapture stopped by user.")
+
+    except PermissionError:
+        print("\nPermission denied. Run the terminal as Administrator.")
+
+    except Exception as error:
+        print("\nAn error occurred:", error)
+
+    finally:
+        print("\n========== PACKET STATISTICS ==========")
+        print("Total packets captured:", packet_count)
+
+        for protocol, count in protocol_count.items():
+            print(protocol, ":", count)
+
+        print("======================================")
+        print("Packet information saved to packets.csv")
+
+
+if __name__ == "__main__":
+    main()
