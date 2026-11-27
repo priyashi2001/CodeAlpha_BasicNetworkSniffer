@@ -6,13 +6,13 @@ A Python-based network packet sniffer developed as part of the CodeAlpha Cyber S
 The application captures network packets and analyzes their basic information using the Scapy library.
 
 ## Features
-- Captures network packets in real time.
-- Extracts source and destination IP addresses.
-- Identifies TCP, UDP, ICMP and DNS traffic.
-- Displays source and destination port numbers.
+- Captures ARP packets.
+- Identifies TCP, UDP, DNS, ICMP, and ARP protocols.
+- Extracts source and destination IP addresses where available.
+- Displays source and destination port numbers where applicable.
 - Detects DNS queries.
-- Generates protocol-wise packet statistics.
-- Exports packet information into a CSV file.
+- Saves captured packet details to a CSV file.
+- Displays packet statistics by protocol.
 
 ## Technologies Used
 - Python
